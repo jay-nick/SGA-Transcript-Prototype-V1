@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SGA Live Transcript Software Prototype</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #f4f7fb;
+      color: #111827;
+    }
+    header {
+      height: 86px;
+      background: white;
+      border-bottom: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+    }
+    h1 { margin: 0; font-size: 26px; }
+    .subtitle { color: #6b7280; margin-top: 4px; font-size: 13px; }
+    .status-pill {
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .layout {
+      display: flex;
+      gap: 18px;
+      padding: 18px;
+      height: calc(100vh - 86px);
+    }
+    .sidebar {
+      width: 340px;
+      background: #0f172a;
+      border-radius: 18px;
+      padding: 18px;
+      color: white;
+      overflow-y: auto;
+    }
+    .sidebar h2 { margin: 0 0 16px; font-size: 21px; }
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 7px;
+      font-size: 14px;
+    }
+    select, button {
+      width: 100%;
+      border-radius: 12px;
+      border: none;
+      padding: 12px;
+      font-size: 15px;
+      margin-bottom: 13px;
+    }
+    select { background: white; color: #111827; }
+    button { font-weight: 800; cursor: pointer; }
+    .start { background: #16a34a; color: white; }
+    .stop { background: #dc2626; color: white; }
+    .ghost { background: #e5e7eb; color: #111827; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .note {
+      font-size: 12px;
+      color: #94a3b8;
+      margin: -6px 0 12px;
+      line-height: 1.45;
+    }
+    .volume-wrap {
+      background: #0b1220;
+      padding: 13px;
+      border-radius: 14px;
+    }
+    .volume-bar {
+      height: 16px;
+      background: #1f2937;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+    .volume-fill {
+      height: 100%;
+      width: 0%;
+      background: #2563eb;
+      transition: width 0.08s linear;
+    }
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-rows: 1fr 1fr;
+      gap: 16px;
+      min-width: 0;
+    }
+    .panel {
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 18px;
+      padding: 18px;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-header {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 12px;
+    }
+    .panel h2 { margin: 0; font-size: 22px; }
+    .small-muted { color: #6b7280; font-size: 12px; }
+    .text-box {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      background: #fbfcfe;
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      padding: 16px;
+      white-space: pre-wrap;
+      font-size: 18px;
+      line-height: 1.55;
+    }
+    .live { border-left: 5px solid #2563eb; }
+    .translated { border-left: 5px solid #16a34a; }
+    .interim { color: #6b7280; }
+    .row-buttons { display: flex; gap: 10px; }
+    .row-buttons button { margin-bottom: 0; }
+    .warning {
+      color: #fbbf24;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>SGA Live Transcript Software Prototype</h1>
+      <div class="subtitle"></div>
+    </div>
+    <div id="statusPill" class="status-pill">Ready</div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <h2>Session Setup</h2>
+
+      <div class="card">
+        <label for="spokenLang">Spoken Language</label>
+        <select id="spokenLang">
+          <option value="en-US" data-mm="en">English</option>
+          <option value="zh-CN" data-mm="zh-CN">Chinese / Mandarin</option>
+          <option value="ms-MY" data-mm="ms">Malay</option>
+          <option value="ta-IN" data-mm="ta">Tamil</option>
+        </select>
+
+        <label for="outputLang">Preferred Output Language</label>
+        <select id="outputLang">
+          <option value="en">English</option>
+          <option value="zh-CN">Chinese / Mandarin</option>
+          <option value="ms">Malay</option>
+          <option value="ta">Tamil</option>
+          <option value="original">Original language</option>
+        </select>
+        <div class="note">Translation is for prototype demonstration and may not be perfect.</div>
+
+        <button id="startBtn" class="start">Start Live Demo</button>
+        <button id="stopBtn" class="stop" disabled>Stop</button>
+      </div>
+
+      <div class="card">
+        <label>Voice Volume</label>
+        <div class="volume-wrap">
+          <div class="volume-bar">
+            <div id="volumeFill" class="volume-fill"></div>
+          </div>
+          <div id="volumeText">Mic level: waiting</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <label>Quick Tips</label>
+        <div class="warning">
+          1. Use Google Chrome or Microsoft Edge.<br><br>
+          2. Allow microphone access.<br><br>
+          3. This is for demo/prototype, not official case notes.<br><br>
+          4. Confirm important details before writing case notes.
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Live Transcript</h2>
+            <div class="small-muted">Grey text = interim words while speaking</div>
+          </div>
+          <div class="row-buttons">
+            <button id="copyTranscriptBtn" class="ghost">Copy Transcript</button>
+          </div>
+        </div>
+        <div id="originalBox" class="text-box live"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Preferred-Language Translation</h2>
+            <div class="small-muted">Updates as the transcript changes</div>
+          </div>
+          <div class="row-buttons">
+            <button id="copyTranslationBtn" class="ghost">Copy Translation</button>
+            <button id="clearBtn" class="ghost">Clear</button>
+          </div>
+        </div>
+        <div id="translatedBox" class="text-box translated"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const copyTranscriptBtn = document.getElementById("copyTranscriptBtn");
+    const copyTranslationBtn = document.getElementById("copyTranslationBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusPill = document.getElementById("statusPill");
+    const spokenLang = document.getElementById("spokenLang");
+    const outputLang = document.getElementById("outputLang");
+    const originalBox = document.getElementById("originalBox");
+    const translatedBox = document.getElementById("translatedBox");
+    const volumeFill = document.getElementById("volumeFill");
+    const volumeText = document.getElementById("volumeText");
+
+    let recognition = null;
+    let running = false;
+    let finalTranscript = "";
+    let interimTranscript = "";
+    let translateTimer = null;
+
+    let micStream = null;
+    let audioContext = null;
+    let analyser = null;
+    let volumeTimer = null;
+
+    function setStatus(text, mode = "ready") {
+      statusPill.textContent = text;
+      if (mode === "active") {
+        statusPill.style.background = "#dcfce7";
+        statusPill.style.color = "#16a34a";
+      } else if (mode === "error") {
+        statusPill.style.background = "#fee2e2";
+        statusPill.style.color = "#dc2626";
+      } else {
+        statusPill.style.background = "#dbeafe";
+        statusPill.style.color = "#1d4ed8";
+      }
+    }
+
+    function getSourceMMCode() {
+      const opt = spokenLang.options[spokenLang.selectedIndex];
+      return opt.dataset.mm || "en";
+    }
+
+    function getTargetName(code) {
+      const map = {
+        "en": "English",
+        "zh-CN": "Chinese / Mandarin",
+        "ms": "Malay",
+        "ta": "Tamil",
+        "original": "Original language"
+      };
+      return map[code] || code;
+    }
+
+    function updateTranscriptBox() {
+      const safeFinal = finalTranscript;
+      const safeInterim = interimTranscript;
+      originalBox.innerHTML =
+        escapeHtml(safeFinal).replace(/\n/g, "<br>") +
+        (safeInterim ? `<span class="interim">${escapeHtml(safeInterim)}</span>` : "");
+      originalBox.scrollTop = originalBox.scrollHeight;
+    }
+
+    function updateTranslationBox(text) {
+      translatedBox.textContent = text;
+      translatedBox.scrollTop = translatedBox.scrollHeight;
+    }
+
+    function escapeHtml(text) {
+      return text.replace(/[&<>"']/g, function(m) {
+        return ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#039;"
+        })[m];
+      });
+    }
+
+    async function translateText(text) {
+      const target = outputLang.value;
+      const source = getSourceMMCode();
+
+      if (!text.trim()) return "";
+      if (target === "original" || target === source) return text;
+
+      const maxLen = 480;
+      const trimmed = text.trim().slice(-maxLen);
+
+      const url =
+        "https://api.mymemory.translated.net/get?q=" +
+        encodeURIComponent(trimmed) +
+        "&langpair=" +
+        encodeURIComponent(source + "|" + target);
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        return data?.responseData?.translatedText || "";
+      } catch (err) {
+        return "Translation unavailable. Check internet connection.";
+      }
+    }
+
+    function scheduleTranslation() {
+      clearTimeout(translateTimer);
+      translateTimer = setTimeout(async () => {
+        const textForTranslation = finalTranscript + interimTranscript;
+        const target = outputLang.value;
+        const source = getSourceMMCode();
+
+        if (target === "original" || target === source) {
+          updateTranslationBox(textForTranslation.trim());
+          return;
+        }
+
+        const translated = await translateText(textForTranslation);
+        const sourceName = spokenLang.options[spokenLang.selectedIndex].textContent;
+        const targetName = getTargetName(target);
+
+        updateTranslationBox(
+          "Detected/selected spoken language: " + sourceName + "\n" +
+          "Preferred output language: " + targetName + "\n" +
+          "Translated text: " + translated
+        );
+      }, 450);
+    }
+
+    async function startVolumeMeter() {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+      audioContext = new AudioContext();
+      const source = audioContext.createMediaStreamSource(micStream);
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+      volumeTimer = setInterval(() => {
+        analyser.getByteTimeDomainData(dataArray);
+
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          const v = (dataArray[i] - 128) / 128;
+          sum += v * v;
+        }
+
+        const rms = Math.sqrt(sum / dataArray.length);
+        const percent = Math.min(Math.round(rms * 250), 100);
+
+        volumeFill.style.width = percent + "%";
+
+        if (percent < 5) {
+          volumeText.textContent = "Mic level: very soft / silence";
+        } else if (percent < 20) {
+          volumeText.textContent = "Mic level: soft but detected";
+        } else if (percent < 70) {
+          volumeText.textContent = "Mic level: clear";
+        } else {
+          volumeText.textContent = "Mic level: loud";
+        }
+      }, 100);
+    }
+
+    async function startApp() {
+      if (!SpeechRecognition) {
+        alert("SpeechRecognition is not supported in this browser. Use Google Chrome or Microsoft Edge.");
+        return;
+      }
+
+      running = true;
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      spokenLang.disabled = true;
+      outputLang.disabled = true;
+
+      setStatus("Starting...", "active");
+
+      try {
+        await startVolumeMeter();
+      } catch (err) {
+        alert("Microphone permission failed: " + err.message);
+        stopApp();
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = spokenLang.value;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        setStatus("Live", "active");
+      };
+
+      recognition.onresult = (event) => {
+        interimTranscript = "";
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript.trim() + "\n";
+          } else {
+            interimTranscript += transcript;
+          }
+        }
+
+        updateTranscriptBox();
+        scheduleTranslation();
+      };
+
+      recognition.onerror = (event) => {
+        setStatus("Mic/Speech error", "error");
+        console.error(event);
+      };
+
+      recognition.onend = () => {
+        if (running) {
+          try {
+            recognition.start();
+          } catch (err) {
+            setTimeout(() => {
+              if (running) recognition.start();
+            }, 300);
+          }
+        } else {
+          setStatus("Stopped");
+        }
+      };
+
+      recognition.start();
+    }
+
+    function stopApp() {
+      running = false;
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      spokenLang.disabled = false;
+      outputLang.disabled = false;
+
+      setStatus("Stopped");
+
+      if (recognition) {
+        try { recognition.stop(); } catch {}
+        recognition = null;
+      }
+
+      if (translateTimer) {
+        clearTimeout(translateTimer);
+        translateTimer = null;
+      }
+
+      if (volumeTimer) {
+        clearInterval(volumeTimer);
+        volumeTimer = null;
+      }
+
+      if (micStream) {
+        micStream.getTracks().forEach(track => track.stop());
+        micStream = null;
+      }
+
+      if (audioContext) {
+        audioContext.close();
+        audioContext = null;
+      }
+
+      volumeFill.style.width = "0%";
+      volumeText.textContent = "Mic level: waiting";
+    }
+
+    startBtn.addEventListener("click", startApp);
+    stopBtn.addEventListener("click", stopApp);
+
+    copyTranscriptBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(originalBox.innerText);
+      setStatus("Transcript copied");
+      setTimeout(() => setStatus(running ? "Live" : "Ready", running ? "active" : "ready"), 800);
+    });
+
+    copyTranslationBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(translatedBox.innerText);
+      setStatus("Translation copied");
+      setTimeout(() => setStatus(running ? "Live" : "Ready", running ? "active" : "ready"), 800);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      finalTranscript = "";
+      interimTranscript = "";
+      updateTranscriptBox();
+      updateTranslationBox("");
+    });
+  </script>
+</body>
+</html>
